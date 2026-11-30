@@ -15,7 +15,7 @@
     "href": "eo_service_usage/openeo_usage.html#openeo-backends",
     "title": "openEO based services",
     "section": "openEO backends",
-    "text": "openEO backends\nAn APEx openEO service is always associated with one or more openEO backends that have been validated to produce the correct results. So using one of these backends is the recommended approach. Thanks to openEO interoperability and standardization, it may certainly be possible that other backends can run the same service, but do make sure to validate the results in that case.\nTo ensure a smooth experience, backends need to be compliant with APEx guidelines. The currently known list of compliant backends is:\n\nCDSE openEO federation\nopenEO platform\n\nBoth are federations, which means that they in fact are backed by multiple openEO instances. This increases the convenience for the APEx user, avoiding to interact with a high number of backends.",
+    "text": "openEO backends\nAn APEx openEO service is always associated with one or more openEO backends that have been validated to produce the correct results. So using one of these backends is the recommended approach. Thanks to openEO interoperability and standardization, it may certainly be possible that other backends can run the same service, but do make sure to validate the results in that case.\nTo ensure a smooth experience, backends need to be compliant with APEx guidelines. The currently known list of compliant backends is:\n\nCDSE openEO federation\n\nBoth are federations, which means that they in fact are backed by multiple openEO instances. This increases the convenience for the APEx user, avoiding to interact with a high number of backends.",
     "crumbs": [
       "On-demand EO services",
       "Using openEO service"
@@ -964,7 +964,7 @@
     "href": "propagation/platforms.html#openeo-api",
     "title": "Supported Platforms",
     "section": "openEO API",
-    "text": "openEO API\nAlgorithms can be offered as services through the openEO API. This API standard enables the execution of processing workflows on various back-end platforms. The following platforms are currently identified as APEx-compliant for hosting openEO-based algorithms:\n\nopenEO platform\nCDSE openEO federation\n\n\nopenEO User Defined Processes\nAn openEO UDP can be developed in any openEO-based environment using existing openEO tools. APEx can support development activities by providing projects with access to its Code Server and JupyterLab IDE solutions. For testing the UDP, we recommend utilising an APEx-compliant hosting platform, as provided in the list above. This ensures platform compatibility and facilitates the deployment of your UDP as an on-demand service.",
+    "text": "openEO API\nAlgorithms can be offered as services through the openEO API. This API standard enables the execution of processing workflows on various back-end platforms. The following platforms are currently identified as APEx-compliant for hosting openEO-based algorithms:\n\nCDSE openEO federation\n\n\nopenEO User Defined Processes\nAn openEO UDP can be developed in any openEO-based environment using existing openEO tools. APEx can support development activities by providing projects with access to its Code Server and JupyterLab IDE solutions. For testing the UDP, we recommend utilising an APEx-compliant hosting platform, as provided in the list above. This ensures platform compatibility and facilitates the deployment of your UDP as an on-demand service.",
     "crumbs": [
       "On-demand EO services",
       "Supported Platforms"
