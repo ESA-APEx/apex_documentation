@@ -81,9 +81,11 @@ most recent test run:
 | Status           | Meaning                                                          |
 | :--------------- | :--------------------------------------------------------------- |
 | `healthy`        | The most recent test run completed successfully                  |
-| `warning`        | A recent run finished with degraded performance                  |
-| `critical`       | The most recent run failed                                       |
+| `warning`        | The most recent run failed outside of the job execution (e.g. result comparison or download) |
+| `critical`       | The most recent run failed while running the job or collecting its metadata |
 | `no benchmark`   | No test scenario has been registered for this algorithm yet      |
+
+See [Understanding the benchmark status](algorithm_benchmark_status.qmd) for a detailed explanation.
 
 ## Roles & Permissions
 
