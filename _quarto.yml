@@ -86,6 +86,8 @@ website:
                 contents:
                   - href: guides/algorithm_services_catalogue.qmd
                   - href: guides/algorithm_services_catalogue_benchmarks.qmd
+                  - href: guides/algorithm_benchmark_status.qmd
+                    text: Understanding the benchmark status
                   - href: guides/algorithm_catalogue_dashboard.md
                     text: APEx Algorithm Dashboard
           - section: Admin Guides
