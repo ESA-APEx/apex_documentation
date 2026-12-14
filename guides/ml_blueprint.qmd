@@ -1,12 +1,8 @@
 ---
-title: ML Blueprint
 jupyter: python3
 execute:
   echo: false
 ---
-
-The following playbook is maintained by [openEO](https://github.com/Open-EO/openeo-python-client/blob/master/docs/cookbook/geospatial-ai-playbook.md).
-
 ```{python}
 #| output: asis
 import re
