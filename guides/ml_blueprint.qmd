@@ -1,0 +1,33 @@
+---
+title: ML Blueprint
+jupyter: python3
+execute:
+  echo: false
+---
+
+The following playbook is maintained by [openEO](https://github.com/Open-EO/openeo-python-client/blob/master/docs/cookbook/geospatial-ai-playbook.md).
+
+```{python}
+#| output: asis
+import re
+from urllib.parse import urljoin
+
+import requests
+
+url = "https://raw.githubusercontent.com/Open-EO/openeo-python-client/refs/heads/master/docs/cookbook/geospatial-ai-playbook.md"
+response = requests.get(url)
+response.raise_for_status()
+
+docs_url = "https://open-eo.github.io/openeo-python-client/cookbook/geospatial-ai-playbook.html"
+
+def resolve_link(match):
+    prefix, target = match.groups()
+    if target.startswith(("#", "/", "http:", "https:", "mailto:")):
+        return match.group(0)
+    if prefix.startswith("!"):
+        return prefix + urljoin(url, target)
+    target = re.sub(r"\.(?:rst|md)(?=#|$)", ".html", target)
+    return prefix + urljoin(docs_url, target)
+
+print(re.sub(r"(!?\[[^\]]*\]\()([^\s)]+)", resolve_link, response.text))
+```

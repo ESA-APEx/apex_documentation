@@ -68,6 +68,8 @@ website:
                     text: Creating APEx single sign-on token
               - section: openEO
                 contents:
+                  - href: guides/ml_blueprint.qmd
+                    text: ML Blueprint
                   - href: guides/udp_writer_guide.qmd
                     text: Creating openEO based services
                   - href: guides/upscaling_openeo.ipynb
