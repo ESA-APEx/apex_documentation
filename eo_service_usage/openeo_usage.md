@@ -42,7 +42,6 @@ usage of the online applications is presented in the table below.
 | OpenEO                                                                     |
 |----------------------------------------------------------------------------|
 | [Access CDSE openEO federation](https://openeofed.dataspace.copernicus.eu) |
-| [Access openEO platform](https://editor.openeo.cloud)                      |
 | [Documentation](https://openeo.org/documentation/1.0/#introduction)        |
 
 ::: {.callout-tip}
