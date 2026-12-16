@@ -19,7 +19,7 @@ docs_url = "https://open-eo.github.io/openeo-python-client/cookbook/geospatial-a
 def resolve_link(match):
     prefix, target = match.groups()
     if target.startswith("#"):
-        return prefix + urljoin(docs_url, target)
+        return prefix + re.sub(r"^#\d+-", "#", target)
     if target.startswith(("/", "http:", "https:", "mailto:")):
         return match.group(0)
     if prefix.startswith("!"):
