@@ -40,7 +40,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-5b02d0b16d1dd912e5f5c4857db19321.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-1d2851e96e8217ecd76c7bfc6292f46c.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-35d77c896f4cbc3f569ff783bdd5adc7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="dark">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": true,
@@ -76,6 +76,11 @@ ul.task-list li input[type="checkbox"] {
             constructor() {
                 const megaMenu = document.querySelector('.js-mega-menu');
                 if (!megaMenu) return;
+
+                if (megaMenu.dataset.initialized === 'true') {
+                    return;
+                }
+                megaMenu.dataset.initialized = 'true';
 
                 const megaMenuTopics = document.querySelectorAll('.js-mega-menu-topic');
                 const megaMenuContents = document.querySelectorAll('.js-mega-menu-content');
@@ -119,6 +124,10 @@ ul.task-list li input[type="checkbox"] {
 
                 if (menu) {
                     hamburgers.forEach(hamburger => {
+                        if (hamburger.dataset.initialized === 'true') {
+                            return;
+                        }
+                        hamburger.dataset.initialized = 'true';
                         hamburger.addEventListener('click', (e) => this.handleClickHamburger(e, menu, body));
                     });
                 } else {
@@ -135,6 +144,11 @@ ul.task-list li input[type="checkbox"] {
 
         new MegaMenu();
         new HamburgerMenu();
+
+        document.addEventListener('apex:navigation:loaded', () => {
+            new MegaMenu();
+            new HamburgerMenu();
+        });
     });
 
 
@@ -178,7 +192,7 @@ ul.task-list li input[type="checkbox"] {
         </div>
     </div>
 </div>
-<div class="container"><div class="c-header__bottom">
+<div class="container" id="apex-header-navigation"><div class="c-header__bottom">
       <a href="https://apex.esa.int/" class="c-header__logo">
         APEx
         <span>Application Propagation Environments</span>
@@ -434,6 +448,142 @@ ul.task-list li input[type="checkbox"] {
             </div>
 
     </div></div>
+
+  <script type="application/javascript">
+    (function () {
+      'use strict';
+
+      const navigationRoot = document.getElementById('apex-header-navigation');
+      if (!navigationRoot) {
+        return;
+      }
+
+      const NAV_SOURCES = [
+        {
+          label: 'apex-primary',
+          url: 'https://apex.esa.int/'
+        },
+        { // This is a CORS proxy to fetch the navigation from apex.esa.int for local testing.
+          label: 'apex-corsproxy',
+          url: 'https://corsproxy.io/?https://apex.esa.int/'
+        }
+      ];
+
+      function absolutizeApexUrl(value) {
+        if (!value || value.startsWith('#') || value.startsWith('javascript:')) {
+          return value;
+        }
+
+        if (value.startsWith('//')) {
+          return 'https:' + value;
+        }
+
+        if (value.startsWith('/')) {
+          return 'https://apex.esa.int' + value;
+        }
+
+        return value;
+      }
+
+      function normalizeApexLinks(rootElement) {
+        const attributeSelectors = [
+          ['a[href]', 'href'],
+          ['img[src]', 'src'],
+          ['source[src]', 'src'],
+          ['source[srcset]', 'srcset'],
+          ['img[srcset]', 'srcset'],
+          ['link[href]', 'href']
+        ];
+
+        attributeSelectors.forEach(([selector, attribute]) => {
+          rootElement.querySelectorAll(selector).forEach((element) => {
+            const value = element.getAttribute(attribute);
+            if (!value) {
+              return;
+            }
+
+            if (attribute === 'srcset') {
+              const normalizedSrcset = value
+                .split(',')
+                .map((candidate) => {
+                  const trimmedCandidate = candidate.trim();
+                  if (!trimmedCandidate) {
+                    return trimmedCandidate;
+                  }
+
+                  const parts = trimmedCandidate.split(/\s+/);
+                  parts[0] = absolutizeApexUrl(parts[0]);
+                  return parts.join(' ');
+                })
+                .join(', ');
+              element.setAttribute(attribute, normalizedSrcset);
+              return;
+            }
+
+            element.setAttribute(attribute, absolutizeApexUrl(value));
+          });
+        });
+      }
+
+      function extractNavigationMarkup(pageHtml) {
+        const parser = new DOMParser();
+        const pageDoc = parser.parseFromString(pageHtml, 'text/html');
+        const navigation = pageDoc.querySelector('.c-header__bottom');
+        return navigation ? navigation.outerHTML : null;
+      }
+
+      async function fetchSourceMarkup(source) {
+        const response = await fetch(source.url, {
+          method: 'GET',
+          credentials: 'omit',
+          mode: 'cors'
+        });
+
+        if (!response.ok) {
+          throw new Error('Navigation request failed with status ' + response.status);
+        }
+
+        const pageHtml = await response.text();
+        return extractNavigationMarkup(pageHtml);
+      }
+
+      async function loadRemoteNavigation() {
+        for (const source of NAV_SOURCES) {
+          try {
+            const markup = await fetchSourceMarkup(source);
+            if (!markup) {
+              continue;
+            }
+
+            navigationRoot.innerHTML = markup;
+            normalizeApexLinks(navigationRoot);
+            navigationRoot.setAttribute('data-navigation-source', source.label);
+            document.dispatchEvent(new CustomEvent('apex:navigation:loaded', {
+              detail: {
+                source: source.label
+              }
+            }));
+            return;
+          } catch (error) {
+            // Keep fallback navigation if remote source is unavailable.
+          }
+        }
+
+        navigationRoot.setAttribute('data-navigation-source', 'fallback');
+        document.dispatchEvent(new CustomEvent('apex:navigation:loaded', {
+          detail: {
+            source: 'fallback'
+          }
+        }));
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', loadRemoteNavigation, { once: true });
+      } else {
+        loadRemoteNavigation();
+      }
+    })();
+  </script>
 <aside class="c-sidebar js-hamburger-menu">
     <div class="container">
         <div class="c-sidebar__inner">
@@ -732,6 +882,12 @@ ul.task-list li input[type="checkbox"] {
       <ul id="quarto-sidebar-section-7" class="collapse list-unstyled sidebar-section depth3 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../guides/ml_blueprint.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ML Blueprint</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../guides/udp_writer_guide.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Creating openEO based services</span></a>
   </div>
@@ -830,6 +986,12 @@ ul.task-list li input[type="checkbox"] {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../guides/algorithm_benchmark_status.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Understanding the benchmark status</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../guides/algorithm_catalogue_dashboard.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">APEx Algorithm Dashboard</span></a>
   </div>
@@ -851,6 +1013,12 @@ ul.task-list li input[type="checkbox"] {
   <div class="sidebar-item-container"> 
   <a href="../guides/account.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Creating an APEx account</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../guides/grafana_monitoring.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Grafana monitoring dashboards</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -895,6 +1063,12 @@ ul.task-list li input[type="checkbox"] {
   <div class="sidebar-item-container"> 
   <a href="../guides/project_portal/tutorials/2_create_page.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Manage web pages or add a new page</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../guides/project_portal/tutorials/2a_restricted_pages.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Create a restricted page</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -1162,62 +1336,7 @@ they can be restored later if needed, without losing the portal’s content or s
 </section>
 <section id="examples" class="level2">
 <h2 class="anchored" data-anchor-id="examples">Examples</h2>
-<p><a href="#tbl-portal-examples" class="quarto-xref">Table&nbsp;1</a> showcases example projects that use the APEx Project Web Portal:</p>
-<div id="tbl-portal-examples" class="quarto-float quarto-figure quarto-figure-center anchored" data-tbl-colwidths="[30,70]">
-<figure class="quarto-float quarto-float-tbl figure">
-<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-portal-examples-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table&nbsp;1: APEx Project Web Portal - Project Examples
-</figcaption>
-<div aria-describedby="tbl-portal-examples-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<table class="caption-top table">
-<colgroup>
-<col style="width: 30%">
-<col style="width: 70%">
-</colgroup>
-<thead>
-<tr class="header">
-<th style="text-align: left;">Project</th>
-<th style="text-align: left;">URL</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">APEx</td>
-<td style="text-align: left;"><a href="https://apex.esa.int/">https://apex.esa.int/</a></td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">APEx (Demo)</td>
-<td style="text-align: left;"><a href="https://demo.apex.esa.int/">https://demo.apex.esa.int/</a></td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">World Ecosystem Extent Dynamics</td>
-<td style="text-align: left;"><a href="https://esa-worldecosystems.org/">https://esa-worldecosystems.org/</a></td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">EO4SEM</td>
-<td style="text-align: left;"><a href="https://eo4sem.apex.esa.int/en">https://eo4sem.apex.esa.int/en</a></td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">EOBPs – Solar Energy</td>
-<td style="text-align: left;"><a href="https://eobp-energy.apex.esa.int/en">https://eobp-energy.apex.esa.int/en</a></td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">EOBPs – Health</td>
-<td style="text-align: left;"><a href="https://eobp-health.apex.esa.int/en/home">https://eobp-health.apex.esa.int/en/home</a></td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">EOBPs- Road and Rail</td>
-<td style="text-align: left;"><a href="https://eobp-transport.apex.esa.int/en">https://eobp-transport.apex.esa.int/en</a></td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">RAVE</td>
-<td style="text-align: left;"><a href="https://rave.apex.esa.int/en">https://rave.apex.esa.int/en</a></td>
-</tr>
-</tbody>
-</table>
-</div>
-</figure>
-</div>
+<p>Explore the different Project Web Portal examples through our <a href="https://apex.esa.int/resources/solutions-gallery?field_services=Web+Portal">Solutions Gallery</a>.</p>
 </section>
 <section id="user-documentation" class="level2">
 <h2 class="anchored" data-anchor-id="user-documentation">User Documentation</h2>

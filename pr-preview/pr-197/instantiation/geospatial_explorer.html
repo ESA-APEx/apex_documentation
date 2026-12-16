@@ -40,7 +40,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-5b02d0b16d1dd912e5f5c4857db19321.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-1d2851e96e8217ecd76c7bfc6292f46c.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-35d77c896f4cbc3f569ff783bdd5adc7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="dark">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": true,
@@ -76,6 +76,11 @@ ul.task-list li input[type="checkbox"] {
             constructor() {
                 const megaMenu = document.querySelector('.js-mega-menu');
                 if (!megaMenu) return;
+
+                if (megaMenu.dataset.initialized === 'true') {
+                    return;
+                }
+                megaMenu.dataset.initialized = 'true';
 
                 const megaMenuTopics = document.querySelectorAll('.js-mega-menu-topic');
                 const megaMenuContents = document.querySelectorAll('.js-mega-menu-content');
@@ -119,6 +124,10 @@ ul.task-list li input[type="checkbox"] {
 
                 if (menu) {
                     hamburgers.forEach(hamburger => {
+                        if (hamburger.dataset.initialized === 'true') {
+                            return;
+                        }
+                        hamburger.dataset.initialized = 'true';
                         hamburger.addEventListener('click', (e) => this.handleClickHamburger(e, menu, body));
                     });
                 } else {
@@ -135,6 +144,11 @@ ul.task-list li input[type="checkbox"] {
 
         new MegaMenu();
         new HamburgerMenu();
+
+        document.addEventListener('apex:navigation:loaded', () => {
+            new MegaMenu();
+            new HamburgerMenu();
+        });
     });
 
 
@@ -178,7 +192,7 @@ ul.task-list li input[type="checkbox"] {
         </div>
     </div>
 </div>
-<div class="container"><div class="c-header__bottom">
+<div class="container" id="apex-header-navigation"><div class="c-header__bottom">
       <a href="https://apex.esa.int/" class="c-header__logo">
         APEx
         <span>Application Propagation Environments</span>
@@ -434,6 +448,142 @@ ul.task-list li input[type="checkbox"] {
             </div>
 
     </div></div>
+
+  <script type="application/javascript">
+    (function () {
+      'use strict';
+
+      const navigationRoot = document.getElementById('apex-header-navigation');
+      if (!navigationRoot) {
+        return;
+      }
+
+      const NAV_SOURCES = [
+        {
+          label: 'apex-primary',
+          url: 'https://apex.esa.int/'
+        },
+        { // This is a CORS proxy to fetch the navigation from apex.esa.int for local testing.
+          label: 'apex-corsproxy',
+          url: 'https://corsproxy.io/?https://apex.esa.int/'
+        }
+      ];
+
+      function absolutizeApexUrl(value) {
+        if (!value || value.startsWith('#') || value.startsWith('javascript:')) {
+          return value;
+        }
+
+        if (value.startsWith('//')) {
+          return 'https:' + value;
+        }
+
+        if (value.startsWith('/')) {
+          return 'https://apex.esa.int' + value;
+        }
+
+        return value;
+      }
+
+      function normalizeApexLinks(rootElement) {
+        const attributeSelectors = [
+          ['a[href]', 'href'],
+          ['img[src]', 'src'],
+          ['source[src]', 'src'],
+          ['source[srcset]', 'srcset'],
+          ['img[srcset]', 'srcset'],
+          ['link[href]', 'href']
+        ];
+
+        attributeSelectors.forEach(([selector, attribute]) => {
+          rootElement.querySelectorAll(selector).forEach((element) => {
+            const value = element.getAttribute(attribute);
+            if (!value) {
+              return;
+            }
+
+            if (attribute === 'srcset') {
+              const normalizedSrcset = value
+                .split(',')
+                .map((candidate) => {
+                  const trimmedCandidate = candidate.trim();
+                  if (!trimmedCandidate) {
+                    return trimmedCandidate;
+                  }
+
+                  const parts = trimmedCandidate.split(/\s+/);
+                  parts[0] = absolutizeApexUrl(parts[0]);
+                  return parts.join(' ');
+                })
+                .join(', ');
+              element.setAttribute(attribute, normalizedSrcset);
+              return;
+            }
+
+            element.setAttribute(attribute, absolutizeApexUrl(value));
+          });
+        });
+      }
+
+      function extractNavigationMarkup(pageHtml) {
+        const parser = new DOMParser();
+        const pageDoc = parser.parseFromString(pageHtml, 'text/html');
+        const navigation = pageDoc.querySelector('.c-header__bottom');
+        return navigation ? navigation.outerHTML : null;
+      }
+
+      async function fetchSourceMarkup(source) {
+        const response = await fetch(source.url, {
+          method: 'GET',
+          credentials: 'omit',
+          mode: 'cors'
+        });
+
+        if (!response.ok) {
+          throw new Error('Navigation request failed with status ' + response.status);
+        }
+
+        const pageHtml = await response.text();
+        return extractNavigationMarkup(pageHtml);
+      }
+
+      async function loadRemoteNavigation() {
+        for (const source of NAV_SOURCES) {
+          try {
+            const markup = await fetchSourceMarkup(source);
+            if (!markup) {
+              continue;
+            }
+
+            navigationRoot.innerHTML = markup;
+            normalizeApexLinks(navigationRoot);
+            navigationRoot.setAttribute('data-navigation-source', source.label);
+            document.dispatchEvent(new CustomEvent('apex:navigation:loaded', {
+              detail: {
+                source: source.label
+              }
+            }));
+            return;
+          } catch (error) {
+            // Keep fallback navigation if remote source is unavailable.
+          }
+        }
+
+        navigationRoot.setAttribute('data-navigation-source', 'fallback');
+        document.dispatchEvent(new CustomEvent('apex:navigation:loaded', {
+          detail: {
+            source: 'fallback'
+          }
+        }));
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', loadRemoteNavigation, { once: true });
+      } else {
+        loadRemoteNavigation();
+      }
+    })();
+  </script>
 <aside class="c-sidebar js-hamburger-menu">
     <div class="container">
         <div class="c-sidebar__inner">
@@ -732,6 +882,12 @@ ul.task-list li input[type="checkbox"] {
       <ul id="quarto-sidebar-section-7" class="collapse list-unstyled sidebar-section depth3 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../guides/ml_blueprint.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ML Blueprint</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../guides/udp_writer_guide.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Creating openEO based services</span></a>
   </div>
@@ -830,6 +986,12 @@ ul.task-list li input[type="checkbox"] {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../guides/algorithm_benchmark_status.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Understanding the benchmark status</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../guides/algorithm_catalogue_dashboard.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">APEx Algorithm Dashboard</span></a>
   </div>
@@ -851,6 +1013,12 @@ ul.task-list li input[type="checkbox"] {
   <div class="sidebar-item-container"> 
   <a href="../guides/account.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Creating an APEx account</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../guides/grafana_monitoring.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Grafana monitoring dashboards</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -895,6 +1063,12 @@ ul.task-list li input[type="checkbox"] {
   <div class="sidebar-item-container"> 
   <a href="../guides/project_portal/tutorials/2_create_page.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Manage web pages or add a new page</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../guides/project_portal/tutorials/2a_restricted_pages.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Create a restricted page</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -1096,64 +1270,34 @@ ul.task-list li input[type="checkbox"] {
 </div>
 <p>Typical functions will include the ability to visualise EO data, derived products and associated vector layers (e.g. administrative boundaries), with control over layer ordering, transparency, product comparisons (split screen) and support for features such as cursor inspection, queries, distance measurements and visualisation of tabular data via integrated charts and graphs. The UI will also provide access to metadata records associated with the data that is rendered in the Explorer.</p>
 </section>
-<section id="examples" class="level2">
-<h2 class="anchored" data-anchor-id="examples">Examples</h2>
-<p><a href="#tbl-explorer-examples" class="quarto-xref">Table&nbsp;1</a> showcases example projects that use the APEx Geospatial Explorer:</p>
-<div id="tbl-explorer-examples" class="quarto-float quarto-figure quarto-figure-center anchored" data-tbl-colwidths="[20,80]">
-<figure class="quarto-float quarto-float-tbl figure">
-<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-explorer-examples-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table&nbsp;1: APEx Geospatial Explorer - Project Examples
-</figcaption>
-<div aria-describedby="tbl-explorer-examples-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<table class="caption-top table">
-<colgroup>
-<col style="width: 20%">
-<col style="width: 80%">
-</colgroup>
-<thead>
-<tr class="header">
-<th style="text-align: left;">Project</th>
-<th style="text-align: left;">URL</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">APEx (Demo)</td>
-<td style="text-align: left;"><a href="https://explorer.demo.apex.esa.int/">https://explorer.demo.apex.esa.int/</a></td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">SEF - Food Systems</td>
-<td style="text-align: left;"><a href="https://explorer.sef-foodsystems.apex.esa.int/">https://explorer.sef-food.apex.esa.int/</a></td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">SEF - Ecosystems &amp; Biodiversity</td>
-<td style="text-align: left;"><a href="https://explorer.sef-ecosystems.apex.esa.int/">https://explorer.sef-ecosystems.apex.esa.int/</a></td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">SEF - Urban</td>
-<td style="text-align: left;"><a href="https://explorer.sef-urban.apex.esa.int/">https://explorer.sef-urban.apex.esa.int/</a></td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">EOBPs – Road and Railway</td>
-<td style="text-align: left;"><a href="https://explorer.eobp-transport.apex.esa.int/">https://explorer.eobp-transport.apex.esa.int/</a></td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">EOBPs – Solar Energy</td>
-<td style="text-align: left;"><a href="https://explorer.eobp-energy.apex.esa.int/">https://explorer.eobp-energy.apex.esa.int/</a></td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">EOBPs – Health</td>
-<td style="text-align: left;"><a href="https://explorer.eobp-health.apex.esa.int/">https://explorer.eobp-health.apex.esa.int/</a></td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">EO4SEM</td>
-<td style="text-align: left;"><a href="https://explorer.eo4sem.apex.esa.int/">https://explorer.eo4sem.apex.esa.int/</a></td>
-</tr>
-</tbody>
-</table>
-</div>
+<section id="geospatial-explorer-configuration-builder" class="level2">
+<h2 class="anchored" data-anchor-id="geospatial-explorer-configuration-builder">Geospatial Explorer Configuration Builder</h2>
+<p>Maintenance of the Geospatial Explorer JSON configuration files can be undertaken using the GE Configuration Builder, a web based application that allows in browser JSON editing via bespoke User Interface, thereby negating the need for configuration “authors” to learn how to produce valid JSON, or understand the specifics of the GE schema.</p>
+<p>The GE Configuration Builder development is done in parallel to the GE, with Configuration Builder feature kept in line with the schema of the latest GE release, and potentially multiple Configuration Builder enhancements being undertaken between GE releases.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/ge_config_builder.png" class="img-fluid figure-img"></p>
+<figcaption>APEx Geospatial Explorer Configuation Builder</figcaption>
 </figure>
 </div>
+<p>Features of the configuration builder include:</p>
+<ul>
+<li>Compose an APEx Geospatial Explorer configuration from data sources and services (WMTS, WMS, WFS, COG, XYZ, GeoJSON, FlatGeoBuf, CSV) using layers organised into interface groups</li>
+<li>Define the background maps that are available</li>
+<li>Style raster layers with categories and colormaps, build RGB composites and style vector layers with rule-based filters and stops.</li>
+<li>Define statistics and constraint layers</li>
+<li>Author charts from CSV, COG pixel values, or vector feature properties.</li>
+<li>Configure specific functional controls for each layer - e.g opacity slider, download links</li>
+<li>Browse remote catalogues with the STAC and S3 browsers.</li>
+<li>Inspect the metadata of data sources to understand their content</li>
+<li>Validate every URL in your config with the Run Healthcheck tool and see data-access plus performance scores at a glance.</li>
+<li>Define specific branding and navigation defaults (e.g.&nbsp;projection; start location and scale)</li>
+<li>Preview the resulting APEx Geospatial Explorer inline using GE Preview before exporting JSON.</li>
+</ul>
+</section>
+<section id="examples" class="level2">
+<h2 class="anchored" data-anchor-id="examples">Examples</h2>
+<p>Explore the different Geospatial Explorer examples through our <a href="https://apex.esa.int/resources/solutions-gallery?field_services=Geospatial+Explorer">Solutions Gallery</a>.</p>
 </section>
 <section id="user-guide" class="level2">
 <h2 class="anchored" data-anchor-id="user-guide">User Guide</h2>
@@ -1166,19 +1310,6 @@ Table&nbsp;1: APEx Geospatial Explorer - Project Examples
 <section id="example-configurations" class="level2">
 <h2 class="anchored" data-anchor-id="example-configurations">Example Configurations</h2>
 <p>Numerous example configurations can be found in the <a href="https://github.com/ESA-APEx/apex_geospatial_explorer_configs">APEx Geospatial Explorer Configurations</a> repository on GitHub.</p>
-<div class="callout callout-style-default callout-tip callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-Stay Tuned
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>Additional information will be shared on this page as the project progresses.</p>
-</div>
-</div>
 
 
 </section>

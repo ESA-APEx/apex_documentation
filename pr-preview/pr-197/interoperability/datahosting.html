@@ -93,7 +93,7 @@ div.csl-indent {
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-5b02d0b16d1dd912e5f5c4857db19321.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-1d2851e96e8217ecd76c7bfc6292f46c.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-35d77c896f4cbc3f569ff783bdd5adc7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="dark">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": true,
@@ -129,6 +129,11 @@ div.csl-indent {
             constructor() {
                 const megaMenu = document.querySelector('.js-mega-menu');
                 if (!megaMenu) return;
+
+                if (megaMenu.dataset.initialized === 'true') {
+                    return;
+                }
+                megaMenu.dataset.initialized = 'true';
 
                 const megaMenuTopics = document.querySelectorAll('.js-mega-menu-topic');
                 const megaMenuContents = document.querySelectorAll('.js-mega-menu-content');
@@ -172,6 +177,10 @@ div.csl-indent {
 
                 if (menu) {
                     hamburgers.forEach(hamburger => {
+                        if (hamburger.dataset.initialized === 'true') {
+                            return;
+                        }
+                        hamburger.dataset.initialized = 'true';
                         hamburger.addEventListener('click', (e) => this.handleClickHamburger(e, menu, body));
                     });
                 } else {
@@ -188,6 +197,11 @@ div.csl-indent {
 
         new MegaMenu();
         new HamburgerMenu();
+
+        document.addEventListener('apex:navigation:loaded', () => {
+            new MegaMenu();
+            new HamburgerMenu();
+        });
     });
 
 
@@ -231,7 +245,7 @@ div.csl-indent {
         </div>
     </div>
 </div>
-<div class="container"><div class="c-header__bottom">
+<div class="container" id="apex-header-navigation"><div class="c-header__bottom">
       <a href="https://apex.esa.int/" class="c-header__logo">
         APEx
         <span>Application Propagation Environments</span>
@@ -487,6 +501,142 @@ div.csl-indent {
             </div>
 
     </div></div>
+
+  <script type="application/javascript">
+    (function () {
+      'use strict';
+
+      const navigationRoot = document.getElementById('apex-header-navigation');
+      if (!navigationRoot) {
+        return;
+      }
+
+      const NAV_SOURCES = [
+        {
+          label: 'apex-primary',
+          url: 'https://apex.esa.int/'
+        },
+        { // This is a CORS proxy to fetch the navigation from apex.esa.int for local testing.
+          label: 'apex-corsproxy',
+          url: 'https://corsproxy.io/?https://apex.esa.int/'
+        }
+      ];
+
+      function absolutizeApexUrl(value) {
+        if (!value || value.startsWith('#') || value.startsWith('javascript:')) {
+          return value;
+        }
+
+        if (value.startsWith('//')) {
+          return 'https:' + value;
+        }
+
+        if (value.startsWith('/')) {
+          return 'https://apex.esa.int' + value;
+        }
+
+        return value;
+      }
+
+      function normalizeApexLinks(rootElement) {
+        const attributeSelectors = [
+          ['a[href]', 'href'],
+          ['img[src]', 'src'],
+          ['source[src]', 'src'],
+          ['source[srcset]', 'srcset'],
+          ['img[srcset]', 'srcset'],
+          ['link[href]', 'href']
+        ];
+
+        attributeSelectors.forEach(([selector, attribute]) => {
+          rootElement.querySelectorAll(selector).forEach((element) => {
+            const value = element.getAttribute(attribute);
+            if (!value) {
+              return;
+            }
+
+            if (attribute === 'srcset') {
+              const normalizedSrcset = value
+                .split(',')
+                .map((candidate) => {
+                  const trimmedCandidate = candidate.trim();
+                  if (!trimmedCandidate) {
+                    return trimmedCandidate;
+                  }
+
+                  const parts = trimmedCandidate.split(/\s+/);
+                  parts[0] = absolutizeApexUrl(parts[0]);
+                  return parts.join(' ');
+                })
+                .join(', ');
+              element.setAttribute(attribute, normalizedSrcset);
+              return;
+            }
+
+            element.setAttribute(attribute, absolutizeApexUrl(value));
+          });
+        });
+      }
+
+      function extractNavigationMarkup(pageHtml) {
+        const parser = new DOMParser();
+        const pageDoc = parser.parseFromString(pageHtml, 'text/html');
+        const navigation = pageDoc.querySelector('.c-header__bottom');
+        return navigation ? navigation.outerHTML : null;
+      }
+
+      async function fetchSourceMarkup(source) {
+        const response = await fetch(source.url, {
+          method: 'GET',
+          credentials: 'omit',
+          mode: 'cors'
+        });
+
+        if (!response.ok) {
+          throw new Error('Navigation request failed with status ' + response.status);
+        }
+
+        const pageHtml = await response.text();
+        return extractNavigationMarkup(pageHtml);
+      }
+
+      async function loadRemoteNavigation() {
+        for (const source of NAV_SOURCES) {
+          try {
+            const markup = await fetchSourceMarkup(source);
+            if (!markup) {
+              continue;
+            }
+
+            navigationRoot.innerHTML = markup;
+            normalizeApexLinks(navigationRoot);
+            navigationRoot.setAttribute('data-navigation-source', source.label);
+            document.dispatchEvent(new CustomEvent('apex:navigation:loaded', {
+              detail: {
+                source: source.label
+              }
+            }));
+            return;
+          } catch (error) {
+            // Keep fallback navigation if remote source is unavailable.
+          }
+        }
+
+        navigationRoot.setAttribute('data-navigation-source', 'fallback');
+        document.dispatchEvent(new CustomEvent('apex:navigation:loaded', {
+          detail: {
+            source: 'fallback'
+          }
+        }));
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', loadRemoteNavigation, { once: true });
+      } else {
+        loadRemoteNavigation();
+      }
+    })();
+  </script>
 <aside class="c-sidebar js-hamburger-menu">
     <div class="container">
         <div class="c-sidebar__inner">
@@ -785,6 +935,12 @@ div.csl-indent {
       <ul id="quarto-sidebar-section-7" class="collapse list-unstyled sidebar-section depth3 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../guides/ml_blueprint.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ML Blueprint</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../guides/udp_writer_guide.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Creating openEO based services</span></a>
   </div>
@@ -883,6 +1039,12 @@ div.csl-indent {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../guides/algorithm_benchmark_status.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Understanding the benchmark status</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../guides/algorithm_catalogue_dashboard.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">APEx Algorithm Dashboard</span></a>
   </div>
@@ -904,6 +1066,12 @@ div.csl-indent {
   <div class="sidebar-item-container"> 
   <a href="../guides/account.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Creating an APEx account</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../guides/grafana_monitoring.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Grafana monitoring dashboards</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -948,6 +1116,12 @@ div.csl-indent {
   <div class="sidebar-item-container"> 
   <a href="../guides/project_portal/tutorials/2_create_page.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Manage web pages or add a new page</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../guides/project_portal/tutorials/2a_restricted_pages.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Create a restricted page</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -1123,7 +1297,7 @@ div.csl-indent {
   <li><a href="#requirements" id="toc-requirements" class="nav-link active" data-scroll-target="#requirements">Requirements</a></li>
   <li><a href="#file-format-and-metadata-recommendations" id="toc-file-format-and-metadata-recommendations" class="nav-link" data-scroll-target="#file-format-and-metadata-recommendations">File Format and Metadata Recommendations</a>
   <ul class="collapse">
-  <li><a href="#stac-metadata-recommendations" id="toc-stac-metadata-recommendations" class="nav-link" data-scroll-target="#stac-metadata-recommendations">STAC Metadata Recommendations</a></li>
+  <li><a href="#stac" id="toc-stac" class="nav-link" data-scroll-target="#stac">STAC</a></li>
   <li><a href="#scenario-1-cloud-based-processing" id="toc-scenario-1-cloud-based-processing" class="nav-link" data-scroll-target="#scenario-1-cloud-based-processing">Scenario 1: Cloud-based Processing</a></li>
   <li><a href="#scenario-2-visualisation" id="toc-scenario-2-visualisation" class="nav-link" data-scroll-target="#scenario-2-visualisation">Scenario 2: Visualisation</a></li>
   <li><a href="#scenario-3-visualisation-in-apex-geospatial-explorer" id="toc-scenario-3-visualisation-in-apex-geospatial-explorer" class="nav-link" data-scroll-target="#scenario-3-visualisation-in-apex-geospatial-explorer">Scenario 3: Visualisation in APEx Geospatial Explorer</a></li>
@@ -1207,7 +1381,7 @@ Small datasets can use GeoJSON <span class="citation" data-cites="geojson">[<a h
 DATA-REQ-03
 </td>
 <td>
-EO project results should be accompanied with metadata in a STAC <span class="citation" data-cites="stac">[<a href="#ref-stac" role="doc-biblioref">7</a>]</span> format, including applicable STAC extensions.
+EO project results shall be accompanied with metadata in a STAC <span class="citation" data-cites="stac">[<a href="#ref-stac" role="doc-biblioref">7</a>]</span> format, including applicable STAC extensions.
 </td>
 <td>
 The specific STAC profiles will align with the recommendations will align with the recommendations provided in the <a href="#metadata-recommendations">Metadata Recommendations</a> section.
@@ -1223,6 +1397,7 @@ The specific STAC profiles will align with the recommendations will align with t
 <h2 class="anchored" data-anchor-id="file-format-and-metadata-recommendations">File Format and Metadata Recommendations</h2>
 <p>This section provides recommendations for file formats and accompanying STAC metadata for EO project results delivered to APEx. The recommendations are organised around three additive use case scenarios. Every data provider should start with Scenario 1. If data also needs to be visualised, Scenario 2 applies on top. Scenario 3 provides additional recommendations in case the goal is to visualise the data within the APEx Geospatial Explorer. Projects are encouraged to consult with the APEx team if their use case does not fit within these guidelines.</p>
 <p>The key underlying principle is to use cloud native formats, with adoption rate as a secondary criterion to ensure that the produced data can reach a broad audience beyond the earth observation community. Although the sections below provide extra guidance, we refer to the <a href="https://guide.cloudnativegeo.org/">cloud native geospatial guide</a> for a comprehensive comparison.</p>
+<p>Next to the use of cloud native formats, accompanying metadata is crucial for describing the content of the data. This ensures that datasets can be easily integrated into various tools and processed by cloud platforms. In the case of metadata, APEx recommends using STAC, as described in our <a href="#stac">STAC section</a>.</p>
 <table class="caption-top table">
 <caption>File Format Scenarios</caption>
 <colgroup>
@@ -1255,8 +1430,8 @@ The specific STAC profiles will align with the recommendations will align with t
 </tr>
 </tbody>
 </table>
-<section id="stac-metadata-recommendations" class="level3">
-<h3 class="anchored" data-anchor-id="stac-metadata-recommendations">STAC Metadata Recommendations</h3>
+<section id="stac" class="level3">
+<h3 class="anchored" data-anchor-id="stac">STAC</h3>
 <p>The STAC specification provides a comprehensive and interoperable framework for describing geospatial datasets. Within APEx, STAC serves as the foundation to enhance the discoverability, interoperability, and integration of data across a range of platforms, data catalogues, including the ESA Project Results Repository, and tools such as the APEx Geospatial Explorer.</p>
 <p>To enhance interoperability, data providers are advised to consistently use a recommended set of STAC-related extensions and best practices. These recommendations come from community input and collaboration with other initiatives, like <a href="https://earthcode.esa.int/">EarthCODE</a> and <a href="https://eoepca.org/eoepcaplus/">EOEPCA</a>, to ensure consistency across projects and promote the adoption of best practices.</p>
 <p>The following chapters offer a summary of the suggested metadata for the different scenarios. For further details, please refer to the resources listed below.</p>
@@ -1308,7 +1483,7 @@ The specific STAC profiles will align with the recommendations will align with t
 </section>
 <section id="stac-metadata" class="level4">
 <h4 class="anchored" data-anchor-id="stac-metadata">STAC Metadata</h4>
-<p>When sharing geospatial datasets in cloud-optimised formats, such as Cloud Optimised GeoTIFF (COG), NetCDF, Zarr and FlatGeobuf, it is essential to embed as much relevant metadata as possible directly within the files. Although these formats are designed for efficient cloud access, their interoperability potential is enhanced when the files carry rich, standardised metadata aligned with their respective specifications. Doing so not only improves data reuse by third-party tools but also enables more reliable automatic inference of STAC metadata during cataloguing or dataset publication.</p>
+<p>When sharing geospatial datasets in cloud-optimised formats such as Cloud Optimised GeoTIFF (COG), NetCDF, Zarr, and FlatGeobuf, it’s essential to embed as much relevant metadata as possible directly within the files. While these formats are designed for efficient cloud access, their interoperability is further enhanced when accompanied by a separate, standardised STAC metadata file that aligns with their respective specifications. This not only improves data reuse by third-party tools but also facilitates more reliable automatic inference of STAC metadata during cataloguing or dataset publication.</p>
 <p><a href="#tbl-processing-stac" class="quarto-xref">Table&nbsp;2</a> offers an overview of the general STAC recommendations for cloud-based processing. For more details and examples on adding this additional metadata to your results, please consult the specific tools (e.g. <a href="https://gdal.org/en/stable/drivers/raster/cog.html">gdal</a>, <a href="https://rasterio.readthedocs.io/en/stable/">rasterio</a>, …) for generating the results.</p>
 <div id="tbl-processing-stac" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">

@@ -20,6 +20,40 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 </style>
 
 
@@ -40,7 +74,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-5b02d0b16d1dd912e5f5c4857db19321.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-1d2851e96e8217ecd76c7bfc6292f46c.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-35d77c896f4cbc3f569ff783bdd5adc7.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="dark">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": true,
@@ -76,6 +110,11 @@ ul.task-list li input[type="checkbox"] {
             constructor() {
                 const megaMenu = document.querySelector('.js-mega-menu');
                 if (!megaMenu) return;
+
+                if (megaMenu.dataset.initialized === 'true') {
+                    return;
+                }
+                megaMenu.dataset.initialized = 'true';
 
                 const megaMenuTopics = document.querySelectorAll('.js-mega-menu-topic');
                 const megaMenuContents = document.querySelectorAll('.js-mega-menu-content');
@@ -119,6 +158,10 @@ ul.task-list li input[type="checkbox"] {
 
                 if (menu) {
                     hamburgers.forEach(hamburger => {
+                        if (hamburger.dataset.initialized === 'true') {
+                            return;
+                        }
+                        hamburger.dataset.initialized = 'true';
                         hamburger.addEventListener('click', (e) => this.handleClickHamburger(e, menu, body));
                     });
                 } else {
@@ -135,6 +178,11 @@ ul.task-list li input[type="checkbox"] {
 
         new MegaMenu();
         new HamburgerMenu();
+
+        document.addEventListener('apex:navigation:loaded', () => {
+            new MegaMenu();
+            new HamburgerMenu();
+        });
     });
 
 
@@ -178,7 +226,7 @@ ul.task-list li input[type="checkbox"] {
         </div>
     </div>
 </div>
-<div class="container"><div class="c-header__bottom">
+<div class="container" id="apex-header-navigation"><div class="c-header__bottom">
       <a href="https://apex.esa.int/" class="c-header__logo">
         APEx
         <span>Application Propagation Environments</span>
@@ -434,6 +482,142 @@ ul.task-list li input[type="checkbox"] {
             </div>
 
     </div></div>
+
+  <script type="application/javascript">
+    (function () {
+      'use strict';
+
+      const navigationRoot = document.getElementById('apex-header-navigation');
+      if (!navigationRoot) {
+        return;
+      }
+
+      const NAV_SOURCES = [
+        {
+          label: 'apex-primary',
+          url: 'https://apex.esa.int/'
+        },
+        { // This is a CORS proxy to fetch the navigation from apex.esa.int for local testing.
+          label: 'apex-corsproxy',
+          url: 'https://corsproxy.io/?https://apex.esa.int/'
+        }
+      ];
+
+      function absolutizeApexUrl(value) {
+        if (!value || value.startsWith('#') || value.startsWith('javascript:')) {
+          return value;
+        }
+
+        if (value.startsWith('//')) {
+          return 'https:' + value;
+        }
+
+        if (value.startsWith('/')) {
+          return 'https://apex.esa.int' + value;
+        }
+
+        return value;
+      }
+
+      function normalizeApexLinks(rootElement) {
+        const attributeSelectors = [
+          ['a[href]', 'href'],
+          ['img[src]', 'src'],
+          ['source[src]', 'src'],
+          ['source[srcset]', 'srcset'],
+          ['img[srcset]', 'srcset'],
+          ['link[href]', 'href']
+        ];
+
+        attributeSelectors.forEach(([selector, attribute]) => {
+          rootElement.querySelectorAll(selector).forEach((element) => {
+            const value = element.getAttribute(attribute);
+            if (!value) {
+              return;
+            }
+
+            if (attribute === 'srcset') {
+              const normalizedSrcset = value
+                .split(',')
+                .map((candidate) => {
+                  const trimmedCandidate = candidate.trim();
+                  if (!trimmedCandidate) {
+                    return trimmedCandidate;
+                  }
+
+                  const parts = trimmedCandidate.split(/\s+/);
+                  parts[0] = absolutizeApexUrl(parts[0]);
+                  return parts.join(' ');
+                })
+                .join(', ');
+              element.setAttribute(attribute, normalizedSrcset);
+              return;
+            }
+
+            element.setAttribute(attribute, absolutizeApexUrl(value));
+          });
+        });
+      }
+
+      function extractNavigationMarkup(pageHtml) {
+        const parser = new DOMParser();
+        const pageDoc = parser.parseFromString(pageHtml, 'text/html');
+        const navigation = pageDoc.querySelector('.c-header__bottom');
+        return navigation ? navigation.outerHTML : null;
+      }
+
+      async function fetchSourceMarkup(source) {
+        const response = await fetch(source.url, {
+          method: 'GET',
+          credentials: 'omit',
+          mode: 'cors'
+        });
+
+        if (!response.ok) {
+          throw new Error('Navigation request failed with status ' + response.status);
+        }
+
+        const pageHtml = await response.text();
+        return extractNavigationMarkup(pageHtml);
+      }
+
+      async function loadRemoteNavigation() {
+        for (const source of NAV_SOURCES) {
+          try {
+            const markup = await fetchSourceMarkup(source);
+            if (!markup) {
+              continue;
+            }
+
+            navigationRoot.innerHTML = markup;
+            normalizeApexLinks(navigationRoot);
+            navigationRoot.setAttribute('data-navigation-source', source.label);
+            document.dispatchEvent(new CustomEvent('apex:navigation:loaded', {
+              detail: {
+                source: source.label
+              }
+            }));
+            return;
+          } catch (error) {
+            // Keep fallback navigation if remote source is unavailable.
+          }
+        }
+
+        navigationRoot.setAttribute('data-navigation-source', 'fallback');
+        document.dispatchEvent(new CustomEvent('apex:navigation:loaded', {
+          detail: {
+            source: 'fallback'
+          }
+        }));
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', loadRemoteNavigation, { once: true });
+      } else {
+        loadRemoteNavigation();
+      }
+    })();
+  </script>
 <aside class="c-sidebar js-hamburger-menu">
     <div class="container">
         <div class="c-sidebar__inner">
@@ -732,6 +916,12 @@ ul.task-list li input[type="checkbox"] {
       <ul id="quarto-sidebar-section-7" class="collapse list-unstyled sidebar-section depth3 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../guides/ml_blueprint.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ML Blueprint</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../guides/udp_writer_guide.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Creating openEO based services</span></a>
   </div>
@@ -830,6 +1020,12 @@ ul.task-list li input[type="checkbox"] {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../guides/algorithm_benchmark_status.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Understanding the benchmark status</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../guides/algorithm_catalogue_dashboard.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">APEx Algorithm Dashboard</span></a>
   </div>
@@ -851,6 +1047,12 @@ ul.task-list li input[type="checkbox"] {
   <div class="sidebar-item-container"> 
   <a href="../guides/account.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Creating an APEx account</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../guides/grafana_monitoring.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Grafana monitoring dashboards</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -895,6 +1097,12 @@ ul.task-list li input[type="checkbox"] {
   <div class="sidebar-item-container"> 
   <a href="../guides/project_portal/tutorials/2_create_page.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Manage web pages or add a new page</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../guides/project_portal/tutorials/2a_restricted_pages.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Create a restricted page</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -1167,6 +1375,35 @@ Note
 <h2 class="anchored" data-anchor-id="service-visibility">Service Visibility</h2>
 <p>In those cases where the service is not intended to be publicly available, the <code>properties.visibility</code> property in the record can be set to <code>private</code>. This ensures that the service will not be listed in the <a href="https://algorithm-catalogue.apex.esa.int/">APEx Algorithm Catalogue</a>. The default value for this property is <code>public</code>, meaning that if it is not specified, the service will be visible in the catalogue.</p>
 </section>
+<section id="certification-metadata-and-categories" class="level2">
+<h2 class="anchored" data-anchor-id="certification-metadata-and-categories">Certification Metadata and Categories</h2>
+<p>Catalogue category badges are derived from optional structured metadata in the service record.</p>
+<ul>
+<li>If <code>properties.certification</code> is omitted, the service is treated as <strong>Community Contributed</strong> (default).</li>
+<li>If present, <code>properties.certification</code> must contain:
+<ul>
+<li><code>category</code>: <code>validated</code> or <code>r_and_d</code></li>
+<li><code>funding</code>: <code>esa</code> or <code>other</code></li>
+</ul></li>
+</ul>
+<p>Example:</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="er">"certification":</span> <span class="fu">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"category"</span><span class="fu">:</span> <span class="st">"validated"</span><span class="fu">,</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"funding"</span><span class="fu">:</span> <span class="st">"esa"</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Badge mapping:</p>
+<ol type="1">
+<li><code>category=validated</code> → <strong>Validated</strong></li>
+<li><code>category=r_and_d</code> → <strong>R&amp;D</strong></li>
+<li>no <code>certification</code> field → <strong>Community Contributed</strong></li>
+</ol>
+<p>Suggested onboarding flow:</p>
+<ol type="1">
+<li>Algorithm PI submits the record with default metadata (no <code>certification</code>) unless a reviewed category assignment is available.</li>
+<li>APEx/TO review confirms whether <code>validated</code> or <code>r_and_d</code> applies.</li>
+<li>Record is updated with the agreed <code>category</code> and <code>funding</code> values.</li>
+</ol>
+</section>
 <section id="services-overview" class="level2">
 <h2 class="anchored" data-anchor-id="services-overview">Services Overview</h2>
 <p><a href="#tbl-overview-mapping" class="quarto-xref">Table&nbsp;1</a> illustrates how the various sections from the record are connected to the general overview of all the services in the APEx Service Catalogue as shown in <a href="#fig-overview" class="quarto-xref">Figure&nbsp;1</a>.</p>
@@ -1282,6 +1519,18 @@ Table&nbsp;2: APEx Algorithm Service Catalogue - Details Main Content Mapping
 </figure>
 </div>
 </section>
+<section id="degressive-license-pricing" class="level3">
+<h3 class="anchored" data-anchor-id="degressive-license-pricing">Degressive License Pricing</h3>
+<p>Records may optionally provide area-based license prices in <code>properties.degressive_license_price</code>. Its <code>tiers</code> array specifies minimum and maximum area in km² and price in credits per hectare. The minimum must be less than the maximum; it is inclusive and the maximum is exclusive, so adjacent tiers can share a boundary without overlap. Catalogue QA checks the bounds in addition to JSON Schema validation. The optional <code>description</code> provides a Markdown explanation of the license pricing and terms. Omit the pricing object when no pricing is available. The previously supported array-only format must be migrated to an object containing <code>tiers</code>.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="er">"degressive_license_price":</span> <span class="fu">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"description"</span><span class="fu">:</span> <span class="st">"## License terms</span><span class="ch">\n\n</span><span class="st">- Example term supplied by the provider."</span><span class="fu">,</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"tiers"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"min_area_km2"</span><span class="fu">:</span> <span class="dv">0</span><span class="fu">,</span> <span class="dt">"max_area_km2"</span><span class="fu">:</span> <span class="dv">10</span><span class="fu">,</span> <span class="dt">"credits_per_ha"</span><span class="fu">:</span> <span class="dv">350</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"min_area_km2"</span><span class="fu">:</span> <span class="dv">10</span><span class="fu">,</span> <span class="dt">"max_area_km2"</span><span class="fu">:</span> <span class="dv">100</span><span class="fu">,</span> <span class="dt">"credits_per_ha"</span><span class="fu">:</span> <span class="dv">100</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">"min_area_km2"</span><span class="fu">:</span> <span class="dv">100</span><span class="fu">,</span> <span class="dt">"max_area_km2"</span><span class="fu">:</span> <span class="dv">1000</span><span class="fu">,</span> <span class="dt">"credits_per_ha"</span><span class="fu">:</span> <span class="dv">10</span> <span class="fu">}</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
 <section id="sidebar" class="level3">
 <h3 class="anchored" data-anchor-id="sidebar">Sidebar</h3>
 <div id="tbl-details-main-mapping" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -1315,41 +1564,46 @@ Table&nbsp;3: APEx Algorithm Service Catalogue - Details Main Content Mapping
 <td style="text-align: left;">The actual price is determined by <code>properties.cost_estimate</code> and the unit by <code>properties.cost_units</code></td>
 </tr>
 <tr class="odd">
+<td style="text-align: left;">Degressive license pricing</td>
+<td style="text-align: left;">Optional area-based license price tiers and explanation</td>
+<td style="text-align: left;"><code>properties.degressive_license_price</code></td>
+</tr>
+<tr class="even">
 <td style="text-align: left;">Format</td>
 <td style="text-align: left;">Supported output formats of the service</td>
 <td style="text-align: left;">List of the <code>name</code> properties within the <code>properties.formats</code> array</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">License</td>
 <td style="text-align: left;">License linked to the usage of the service</td>
 <td style="text-align: left;"><code>properties.license</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">Legal Agreement</td>
 <td style="text-align: left;">Legal agreement linked to the usage of the service</td>
 <td style="text-align: left;">Entry in the <code>properties.links</code> section where <code>rel</code> is set to <code>license</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">Last Updated</td>
 <td style="text-align: left;">Timestamp of the most recent service update</td>
 <td style="text-align: left;"><code>properties.updates</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">Documentation</td>
 <td style="text-align: left;">Button to redirect users to the service documentation</td>
 <td style="text-align: left;">Entry in the <code>properties.links</code> section where <code>rel</code> is set to <code>about</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">Code Repository</td>
 <td style="text-align: left;">Button to redirect users to the service code repository</td>
 <td style="text-align: left;">Entry in the <code>properties.links</code> section where <code>rel</code> is set to <code>code</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">Request Access</td>
 <td style="text-align: left;">Button to redirect users to the page to request access to the service</td>
 <td style="text-align: left;">Entry in the <code>properties.links</code> section where <code>rel</code> is set to <code>order</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">Execute Service</td>
 <td style="text-align: left;">Button to redirect users to the page to execute the service</td>
 <td style="text-align: left;">Entry in the <code>properties.links</code> section where <code>rel</code> is set to <code>webapp</code></td>
