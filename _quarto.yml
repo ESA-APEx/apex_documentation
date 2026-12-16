@@ -68,6 +68,8 @@ website:
                     text: Creating APEx single sign-on token
               - section: openEO
                 contents:
+                  - href: guides/ml_blueprint.qmd
+                    text: ML Blueprint
                   - href: guides/udp_writer_guide.qmd
                     text: Creating openEO based services
                   - href: guides/VisualisingMultipleOpeneoJobs.ipynb
@@ -92,11 +94,15 @@ website:
                 contents:
                   - href: guides/algorithm_services_catalogue.qmd
                   - href: guides/algorithm_services_catalogue_benchmarks.qmd
+                  - href: guides/algorithm_benchmark_status.qmd
+                    text: Understanding the benchmark status
                   - href: guides/algorithm_catalogue_dashboard.md
                     text: APEx Algorithm Dashboard
           - section: Admin Guides
             contents:
               - href: guides/account.md
+              - href: guides/grafana_monitoring.md
+                text: Grafana monitoring dashboards
               - href: guides/custom_domain.md
                 text: Custom domains for your project environment
               - href: guides/geospatial_explorer/index.qmd

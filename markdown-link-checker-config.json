@@ -23,6 +23,9 @@
     },
     {
       "pattern": "^@"
+    },
+    {
+      "pattern": "https://algorithm-catalogue.apex.esa.int/dashboard"
     }
   ],
   "retryOn429": true

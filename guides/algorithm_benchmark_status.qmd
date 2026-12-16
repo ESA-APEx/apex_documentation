@@ -1,0 +1,373 @@
+---
+title: Understanding the benchmark status
+description: What the benchmark status badge in the APEx Algorithm Catalogue means, how it is determined, and what to do about it.
+---
+
+<!-- markdownlint-disable MD033 -->
+<!-- Inline HTML is used on purpose to render the colour-coded status badges. -->
+
+```{=html}
+<style>
+  .bm-status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+    margin: 1.5rem 0;
+  }
+  .bm-card {
+    border: 1px solid var(--stroke);
+    border-top: 6px solid var(--bm-color);
+    border-radius: 8px;
+    padding: 1rem 1.1rem;
+    background: var(--white);
+  }
+  .bm-card-title {
+    margin: 0 0 0.5rem 0;
+    font-size: 1.1rem;
+  }
+  /* White boxes sit on the dark page background: force dark text */
+  .bm-card, .bm-card *,
+  .bm-mock-popover, .bm-mock-popover *,
+  .bm-step, .bm-step *,
+  .bm-aggregate ul, .bm-aggregate ul *,
+  .bm-result, .bm-result * {
+    color: var(--darkblue) !important;
+    opacity: 1 !important;
+  }
+  .bm-card p {
+    margin: 0.4rem 0 0 0;
+    font-size: 0.9rem;
+  }
+  .bm-card .bm-popup {
+    font-style: italic;
+  }
+  .bm-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-weight: 600;
+  }
+  .bm-dot {
+    display: inline-block;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: var(--bm-color);
+  }
+  .bm-healthy  { --bm-color: #16a34a; }
+  .bm-warning  { --bm-color: #ca8a04; }
+  .bm-critical { --bm-color: #dc2626; }
+  .bm-none     { --bm-color: #6b7280; }
+
+  /* Mock-up of the catalogue side navigation */
+  .bm-mock {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    align-items: flex-start;
+    margin: 1.5rem 0;
+  }
+  .bm-mock-nav {
+    background: var(--darkblue);
+    border: 1px solid var(--lightblue);
+    color: var(--white);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    min-width: 220px;
+  }
+  .bm-mock-nav .bm-mock-label {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.3rem;
+  }
+  .bm-mock-info {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    width: 1rem;
+    height: 1rem;
+    border: 1.5px solid var(--white);
+    border-radius: 50%;
+    font-size: 0.65rem;
+    font-weight: 700;
+  }
+  .bm-mock-popover {
+    position: relative;
+    max-width: 320px;
+    background: var(--white);
+    border: 1px solid var(--stroke);
+    border-radius: 8px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+    padding: 0.9rem 1rem;
+    font-size: 0.85rem;
+  }
+  .bm-mock-popover ul {
+    list-style: none;
+    padding: 0;
+    margin: 0.5rem 0 0 0;
+  }
+  .bm-mock-popover li {
+    margin-bottom: 0.35rem;
+  }
+
+  /* Benchmark pipeline */
+  .bm-pipeline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1.5rem 0 0.5rem 0;
+    counter-reset: bm-step;
+  }
+  .bm-step {
+    flex: 1 1 120px;
+    border: 1px solid var(--stroke);
+    border-left: 6px solid var(--bm-color);
+    border-radius: 6px;
+    padding: 0.6rem 0.7rem;
+    background: var(--white);
+    font-size: 0.85rem;
+  }
+  .bm-step::before {
+    counter-increment: bm-step;
+    content: counter(bm-step);
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    width: 1.3rem;
+    height: 1.3rem;
+    margin-right: 0.35rem;
+    border-radius: 50%;
+    background: var(--darkblue);
+    color: var(--white);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .bm-step code {
+    font-weight: 600;
+    background: transparent !important;
+    padding: 0;
+  }
+  .bm-step small {
+    display: block;
+    margin-top: 0.3rem;
+  }
+  .bm-step .bm-badge {
+    margin-top: 0.4rem;
+    font-size: 0.8rem;
+  }
+
+  /* Aggregation example */
+  .bm-aggregate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    margin: 1.5rem 0;
+  }
+  .bm-aggregate ul {
+    list-style: none;
+    margin: 0;
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--stroke);
+    border-radius: 8px;
+    background: var(--white);
+  }
+  .bm-aggregate li {
+    display: flex;
+    justify-content: space-between;
+    gap: 1.5rem;
+    margin: 0.25rem 0;
+    font-size: 0.9rem;
+  }
+  .bm-aggregate .bm-arrow {
+    font-size: 1.6rem;
+    color: var(--lightblue);
+  }
+  .bm-aggregate .bm-result {
+    border: 2px solid var(--bm-color);
+    border-radius: 8px;
+    padding: 0.8rem 1rem;
+    background: var(--white);
+  }
+</style>
+```
+
+## What is the benchmark status?
+
+Every service published in the [APEx Algorithm Catalogue](https://algorithm-catalogue.apex.esa.int/) can be
+accompanied by one or more **benchmark scenarios**: a fixed, representative request (area, time range and
+parameters) together with a set of **reference results**. APEx automatically re-runs these scenarios on the
+hosting platform at regular intervals and compares the new output with the reference output.
+
+The **benchmark status** is the colour-coded badge that summarises the outcome of the **latest** benchmark
+run. It gives users a quick indication of whether a service can be expected to work *right now*, and gives
+service providers an early warning when something breaks, for example because of a change on the hosting
+platform, an upstream data source, or the algorithm itself.
+
+::: {.callout-tip title="The benchmark status is not a quality label"}
+The benchmark status reflects the **operational health** of a service, i.e. whether it still runs and still
+produces the expected results. It says nothing about the scientific quality or accuracy of the algorithm itself.
+:::
+
+## The four statuses at a glance
+
+```{=html}
+<div class="bm-status-grid">
+  <div class="bm-card bm-healthy">
+    <div class="bm-card-title"><span class="bm-badge"><span class="bm-dot"></span>Healthy</span></div>
+    <p class="bm-popup">"The latest benchmark results indicate that the service is healthy."</p>
+    <p>The latest run completed all phases successfully and the output matches the reference results.</p>
+  </div>
+  <div class="bm-card bm-warning">
+    <div class="bm-card-title"><span class="bm-badge"><span class="bm-dot"></span>Warning</span></div>
+    <p class="bm-popup">"The latest benchmark results indicate that the service has some issues that may need attention, but could still be functioning."</p>
+    <p>The latest run failed, but not while executing the processing job itself, e.g. the output differs from the reference, or results could not be downloaded.</p>
+  </div>
+  <div class="bm-card bm-critical">
+    <div class="bm-card-title"><span class="bm-badge"><span class="bm-dot"></span>Critical</span></div>
+    <p class="bm-popup">"The latest benchmark results indicate that the service might not be working as expected."</p>
+    <p>The processing job was submitted, but failed while running or did not produce usable results.</p>
+  </div>
+  <div class="bm-card bm-none">
+    <div class="bm-card-title"><span class="bm-badge"><span class="bm-dot"></span>No benchmark</span></div>
+    <p class="bm-popup">"There is no benchmark data available for this service."</p>
+    <p>No benchmark scenario is registered for this service yet, or no run has been recorded.</p>
+  </div>
+</div>
+```
+
+The quoted sentences are the exact explanations shown in the Algorithm Catalogue when hovering over a badge.
+
+## Where to find it in the Algorithm Catalogue
+
+The benchmark status is displayed on each **service card** in the catalogue overview and in the
+**side navigation** of a service's detail page. Hover over the badge to read its explanation, or click the
+**ⓘ** icon next to *Benchmark status* to show the legend of all statuses:
+
+```{=html}
+<div class="bm-mock" role="img" aria-label="Mock-up of the benchmark status in the side navigation of a service page, with the information popup opened">
+  <div class="bm-mock-nav">
+    <div class="bm-mock-label">Benchmark status <span class="bm-mock-info">i</span></div>
+    <span class="bm-badge bm-healthy"><span class="bm-dot"></span>Healthy</span>
+  </div>
+  <div class="bm-mock-popover">
+    The benchmark status is determined based on the algorithm's latest test run:
+    <ul>
+      <li><span class="bm-badge bm-none"><span class="bm-dot"></span>No benchmark</span> there is no benchmark data available for this service.</li>
+      <li><span class="bm-badge bm-critical"><span class="bm-dot"></span>Critical</span> the latest benchmark results indicate that the service might not be working as expected.</li>
+      <li><span class="bm-badge bm-warning"><span class="bm-dot"></span>Warning</span> the latest benchmark results indicate that the service has some issues that may need attention, but could still be functioning.</li>
+      <li><span class="bm-badge bm-healthy"><span class="bm-dot"></span>Healthy</span> the latest benchmark results indicate that the service is healthy.</li>
+    </ul>
+  </div>
+</div>
+```
+
+## How the status is determined
+
+### The phases of a benchmark run
+
+Each benchmark run goes through a fixed sequence of phases. The phase in which a run fails determines whether
+the resulting status is **critical** or a **warning**:
+
+```{=html}
+<div class="bm-pipeline" role="img" aria-label="The seven phases of a benchmark run and the status that results when a run fails in each phase">
+  <div class="bm-step bm-warning"><code>connect</code><small>Connect and authenticate to the hosting platform</small><span class="bm-badge"><span class="bm-dot"></span>warning</span></div>
+  <div class="bm-step bm-warning"><code>create-job</code><small>Submit the processing job for the scenario</small><span class="bm-badge"><span class="bm-dot"></span>warning</span></div>
+  <div class="bm-step bm-critical"><code>run-job</code><small>Execute the job until it finishes</small><span class="bm-badge"><span class="bm-dot"></span>critical</span></div>
+  <div class="bm-step bm-critical"><code>collect-metadata</code><small>Retrieve job and result metadata and usage metrics</small><span class="bm-badge"><span class="bm-dot"></span>critical</span></div>
+  <div class="bm-step bm-warning"><code>download-actual</code><small>Download the produced results</small><span class="bm-badge"><span class="bm-dot"></span>warning</span></div>
+  <div class="bm-step bm-warning"><code>download-reference</code><small>Download the reference results</small><span class="bm-badge"><span class="bm-dot"></span>warning</span></div>
+  <div class="bm-step bm-warning"><code>compare</code><small>Compare produced results with the reference</small><span class="bm-badge"><span class="bm-dot"></span>warning</span></div>
+</div>
+```
+
+*The badge under each phase shows the status that results when a run fails **in** that phase.
+When all phases succeed, the status is <span class="bm-badge bm-healthy"><span class="bm-dot"></span>healthy</span>.*
+
+In other words, a **critical** status means the processing job itself broke down: it was accepted by the
+platform but failed during execution, or finished without usable results. A **warning** means the run failed
+outside of the job execution, for example the produced output deviates from the reference results, the
+results could not be downloaded, or the platform could not be reached at that moment.
+
+### Decision flow
+
+```{mermaid}
+%%| label: fig-benchmark-status
+%%| fig-cap: "How the benchmark status of a scenario is derived from its latest run"
+flowchart TD
+    A((Latest benchmark run<br/>of the scenario)) --> B{Is there a<br/>recorded run?}
+    B -->|No| NB[No benchmark]
+    B -->|Yes| C{Did the run pass<br/>all phases?}
+    C -->|Yes| H[Healthy]
+    C -->|No| D{Did it fail while running<br/>the job or collecting<br/>its metadata?}
+    D -->|Yes| CR[Critical]
+    D -->|No| W[Warning]
+
+    classDef healthy fill:#16a34a,stroke:#16a34a,color:#fff;
+    classDef warning fill:#ca8a04,stroke:#ca8a04,color:#fff;
+    classDef critical fill:#dc2626,stroke:#dc2626,color:#fff;
+    classDef none fill:#6b7280,stroke:#6b7280,color:#fff;
+    class H healthy
+    class W warning
+    class CR critical
+    class NB none
+    classDef default font-size:10pt;
+```
+
+### Services with multiple scenarios
+
+A service can have several benchmark scenarios, for instance covering different regions or parameter
+combinations. In that case, the catalogue shows the **most severe** status across all of its scenarios, in
+the order <span class="bm-badge bm-critical"><span class="bm-dot"></span>critical</span> &gt;
+<span class="bm-badge bm-warning"><span class="bm-dot"></span>warning</span> &gt;
+<span class="bm-badge bm-healthy"><span class="bm-dot"></span>healthy</span>.
+
+```{=html}
+<div class="bm-aggregate" role="img" aria-label="Example: a service with three scenarios, one healthy, one warning and one healthy, gets the status warning">
+  <ul>
+    <li><span>Scenario A – Belgium</span><span class="bm-badge bm-healthy"><span class="bm-dot"></span>healthy</span></li>
+    <li><span>Scenario B – Spain</span><span class="bm-badge bm-warning"><span class="bm-dot"></span>warning</span></li>
+    <li><span>Scenario C – Kenya</span><span class="bm-badge bm-healthy"><span class="bm-dot"></span>healthy</span></li>
+  </ul>
+  <span class="bm-arrow" aria-hidden="true">&#8594;</span>
+  <div class="bm-result bm-warning">
+    Service status<br/>
+    <span class="bm-badge"><span class="bm-dot"></span>warning</span>
+  </div>
+</div>
+```
+
+### How often is it updated?
+
+Benchmarks run automatically and continuously: every few hours a scenario is selected and executed on its
+hosting platform. As a result, the status of a service reflects its **most recent** run, which can be a few
+hours or days old. The results of all runs are stored and remain available for analysis in the
+[APEx Algorithm Dashboard](algorithm_catalogue_dashboard.md).
+
+::: {.callout-note}
+Because only the latest run counts, a single transient problem (e.g. a temporary platform outage) can turn a
+status into *warning* or *critical* until the scenario is benchmarked again. Conversely, a service that has
+recovered will turn *healthy* again on its next successful run.
+:::
+
+## What should I do?
+
+| Status | As a **user** of the service | As the **provider** of the service |
+| :----- | :--------------------------- | :--------------------------------- |
+| <span class="bm-badge bm-healthy"><span class="bm-dot"></span>Healthy</span> | Use the service as documented. | No action needed. |
+| <span class="bm-badge bm-warning"><span class="bm-dot"></span>Warning</span> | The service most likely runs, but results may differ from what is expected. Validate your outputs carefully. | Check the automatically created GitHub issue to see in which phase the run failed. If results changed on purpose, update the reference data of the scenario. |
+| <span class="bm-badge bm-critical"><span class="bm-dot"></span>Critical</span> | Expect failures when running the service. Consider waiting, or contact the provider before running large jobs. | Investigate with priority, using the job logs attached to the GitHub issue. |
+| <span class="bm-badge bm-none"><span class="bm-dot"></span>No benchmark</span> | The service may work fine, but its health is not monitored. | [Add a benchmark scenario](algorithm_services_catalogue_benchmarks.qmd) so that APEx can monitor your service. |
+
+When a benchmark fails, APEx automatically opens an issue on the
+[APEx Algorithms repository](https://github.com/ESA-APEx/apex_algorithms/issues?q=is%3Aissue%20state%3Aopen%20label%3Abenchmark)
+with the service parameters, execution details and logs of the failed run, and labels it with the phase in
+which the failure occurred (e.g. `benchmark-phase:run-job`).
+
+## Related pages
+
+- [Creating benchmarks for your service](algorithm_services_catalogue_benchmarks.qmd):
+  how to add a benchmark scenario and reference data.
+- [APEx Algorithm Dashboard](algorithm_catalogue_dashboard.md): detailed benchmark history, metrics and costs per scenario.
+- [Registering your service](algorithm_services_catalogue.qmd): how to publish a service in the APEx Algorithm Catalogue.

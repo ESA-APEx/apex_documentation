@@ -177,8 +177,16 @@ example_base_url = "https://raw.githubusercontent.com/ESA-APEx/apex_geospatial_e
 example_gh_base_url = (
     "https://github.com/ESA-APEx/apex_geospatial_explorer_configs/tree/main/examples/"
 )
-response = requests.get(examples_api_url)
-examples = response.json()
+try:
+    response = requests.get(examples_api_url, timeout=30)
+    response.raise_for_status()
+    examples = response.json()
+    if not isinstance(examples, list):
+        raise ValueError("Unexpected GitHub API response")
+except (requests.RequestException, ValueError):
+    examples = []
+    display(HTML("<p>Example configurations are temporarily unavailable. "
+                 "Please use the repository link above.</p>"))
 cards = []
 for example in examples:
     result_url = example_base_url + example["name"] + "/result.png"
