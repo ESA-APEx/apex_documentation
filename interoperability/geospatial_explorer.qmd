@@ -6,7 +6,7 @@ This section outlines the requirements for the interoperability of the APEx Geos
 requirements must be met to ensure the correct configuration and operation of a dashboard and its instantiation.
 
 A technical challenge of the Geospatial Explorer service being provided by APEx is that it is to be instantiated on
-demand, with functional requirements potentially varying amongst each service.The geospatial explorer makes ue of a
+demand, with functional requirements potentially varying amongst each service. The Geospatial Explorer makes use of a
 well-defined configuration schema, provided in the form of JSON, that outlines the interactive features and
 data sources to be used.
 
@@ -34,10 +34,10 @@ and best practices shall be followed to avoid any breaking changes between versi
   <tbody>
     <tr>
       <td>EXPLORER-REQ-01</td>
-      <td>Configuration of the Geospatial Explorer shall adhere to the provided JSON schema, as described in the [Configuration Schema](#configuration-schema) section.</td>
+      <td>Configuration of the Geospatial Explorer shall adhere to the provided JSON schema, as described in the [Configuration Schema](#configuration-schema) section and the [JSON Schema Reference](https://ge-config-builder.apex.esa.int/guide/reference/json-schema.html).</td>
       <td>The application is configured through a hosted JSON object which is fetched when the client-side application loads.
       For the application to correctly render, a valid configuration JSON that follows the outlined schema must be provided
-      pre-instantiation. During early development the schema will be subject to change and provided with limited validation.</td>
+      pre-instantiation. Configurations can be authored and validated using the [GE Configuration Builder](https://ge-config-builder.apex.esa.int/).</td>
     </tr>
     <tr>
       <td>EXPLORER-REQ-02</td>
@@ -45,7 +45,7 @@ and best practices shall be followed to avoid any breaking changes between versi
         Raster sources defined within the config shall be provided as either:
         <ul>
           <li>A well formed URL to a hosted Cloud Optimised GeoTiff (COG) [@cog].</li>
-          <li>A well formed URL pointing to STAC item containing a publicly hosted Cloud Optimised Geotiff as an asset.</li>
+          <li>A well formed URL pointing to a STAC item or STAC collection containing publicly hosted Cloud Optimised GeoTIFF assets.</li>
           <li> WMS [@wms] or WMTS [@wmts] endpoint following the relevant OGC specifications.</li>
           <li>A template URL following the XYZ(*) format serving PNG or JPEG tiles.</li>
         </ul>
@@ -137,25 +137,30 @@ and best practices shall be followed to avoid any breaking changes between versi
     </tr>
     <tr>
       <td>EXPLORER-REQ-10</td>
-      <td>Statistical datasets   should be configured by providing public URLs to either: GeoJSON [@geojson] or
-      FlatGeobuf [@flatgeobuf]. Details on the structure of these datasets are outlined in the [Data Provider Guidelines](../interop) section.</td>
+      <td>Statistical datasets should be configured by providing public URLs to either: GeoJSON [@geojson] or
+      FlatGeobuf [@flatgeobuf]. Tabular chart data may also be provided via CSV URLs as chart sources (CSV is not a map layer format). Details on the structure of these datasets are outlined in the [Data Provider Guidelines](./datahosting.qmd) section.</td>
       <td>The statistics feature is complex due to the architecture and requirements of the Geospatial Explorer. Statistical datasets contain one or more files that include vector features that describe an area and the relevant statistics for the area can be added to the configuration of an explorer instance. </td>
     </tr>
     <tr>
       <td>EXPLORER-REQ-11</td>
       <td>
-        <p>To facilitate the integration of STAC datasets within the Geospatial Explorer, it is advisable to follow the recommendations presented in our [metadata recommendations](./datahosting.qmd#stac-metadata-2). For optimal results within the Geospatial Explorer, the use of the following STAC extensions is recommended:</p>
+        <p>To facilitate the integration of STAC datasets (including STAC collections and static STAC catalogues) within the Geospatial Explorer, it is advisable to follow the recommendations presented in our [metadata recommendations](./datahosting.qmd#stac-metadata-2). For optimal results within the Geospatial Explorer, the use of the following STAC extensions is recommended:</p>
         <ul>
           <li>[classification extension](https://github.com/stac-extensions/classification)</li>
           <li>[render extension](https://github.com/stac-extensions/render)</li>
         </ul>
       </td>
-      <td>The usage of the suggested extensions will allow the Geospatial Explorer to automatically configure the visualization properties of the selected dataset without the need for additional manual configuration.</td>
+      <td>The usage of the suggested extensions allows the Geospatial Explorer to automatically configure the visualisation properties of the selected dataset without the need for additional manual configuration.</td>
     </tr>
     <tr>
       <td>EXPLORER-REQ-12</td>
       <td>“Secondary” constraint layers (e.g. elevation; land cover) can be used to filter the data in a “primary” layer (e.g. solar energy potential).  Both the primary and secondary layers need to be Cloud Optimised GeoTIFFs. All primary and secondary layers must use the same grid (i.e. CRS, origin and resolution) as each other.</td>
       <td></td>
+    </tr>
+    <tr>
+      <td>EXPLORER-REQ-13</td>
+      <td>On-demand algorithm execution (Geospatial Explorer v4+) shall reference APEx-compliant processing services (openEO User-Defined Processes or OGC API Processes) registered in the APEx Algorithm Catalogue.</td>
+      <td>Algorithm outputs are returned as STAC FeatureCollections (GeoTIFF, GeoJSON, or CSV statistics) and rendered directly as layers or charts in the Geospatial Explorer. Execution requires user authentication.</td>
     </tr>
   </tbody>
 </table>
@@ -181,8 +186,10 @@ of the configuration. Taking this approach enables:
 * Configuration validation.
 * Definition of a “contract” for easier documentation of features and their configuration.
 
-For more detailed information on this configuration schema, refer to the APEx documentation portal:
-[APEx Configuration Schema Documentation](../guides/geospatial_explorer/tutorials/geospatial_explorer_config_guide.qmd).
+For more detailed information on this configuration schema, refer to the
+[GE Configuration Builder JSON Schema Reference](https://ge-config-builder.apex.esa.int/guide/reference/json-schema.html),
+the [GE Configuration Builder Guide](https://ge-config-builder.apex.esa.int/guide/), and the
+[APEx Configuration Guide](../guides/geospatial_explorer/tutorials/geospatial_explorer_config_guide.qmd).
 Numerous example configurations can be found in the
 [APEx Geospatial Explorer Configurations](https://github.com/ESA-APEx/apex_geospatial_explorer_configs) repository on
 GitHub.

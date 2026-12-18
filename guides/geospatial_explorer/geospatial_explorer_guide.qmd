@@ -100,3 +100,29 @@ down are displayed.
 
 You will also notice that the statistics panel then contains a *"breadcrumb"* view of the boundaries.  You can
 navigate back up through your hierarchy by clicking on elements within the breadcrumb view.
+
+## Time-series and charts
+
+For temporal datasets, a date or date/time picker control allows you to step through available timestamps (supporting
+yearly, monthly, daily, and sub-day `Time` granularity). The currently displayed date is shown on the map, and
+transitions between dates cross-fade smoothly.
+
+Where configured, layers can also display interactive charts—including pixel time-series charts from Cloud Optimised
+GeoTIFFs, charts derived from vector feature properties, or tabular CSV data—directly within the information panel.
+
+## On-demand algorithms
+
+In Geospatial Explorer version 4 and above, configured instances allow authenticated users to run APEx-compliant
+algorithms directly from the browser. After signing in, you can select an algorithm, draw or upload an area of interest
+(AOI), choose a time period and parameters, and submit the job. Completed job outputs are added directly to the map as
+layers and can be inspected, toggled, or downloaded from your job history.
+
+## Storymaps
+
+Instances may include guided **Storymaps** that walk you through a sequence of narrative steps. Advancing through a
+story automatically updates the active map layers, viewport, and supporting information panels to highlight key findings.
+
+## Full-screen mode and map export
+
+When enabled in the configuration, you can switch the map into **full-screen mode** for an unobstructed view, or use
+the **export map** control to save an image of the current map view.
